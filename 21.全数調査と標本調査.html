@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>標本調査マスター・クイズ</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <style>
+        :root {
+            --primary: #4CAF50;
+            --secondary: #2196F3;
+            --accent: #FFC107;
+            --danger: #F44336;
+            --bg: #f8f9fa;
+        }
+        body {
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            background-color: var(--bg);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #333;
+        }
+        #app {
+            background: white;
+            width: 95%;
+            max-width: 800px;
+            padding: 2rem;
+            border-radius: 24px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            text-align: center;
+            position: relative;
+            border: 4px solid #eee;
+        }
+        h1 { font-size: 1.8rem; color: #2c3e50; margin-bottom: 1rem; }
+        .btn {
+            padding: 16px 32px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            border: none;
+            border-radius: 16px;
+            transition: all 0.2s;
+            margin: 8px;
+            font-weight: bold;
+            display: inline-block;
+            text-decoration: none;
+        }
+        .btn-start { background: var(--primary); color: white; box-shadow: 0 4px 0 #388E3C; }
+        .btn-study { background: var(--accent); color: #333; box-shadow: 0 4px 0 #FFA000; }
+        .btn-edit { background: #90a4ae; color: white; box-shadow: 0 4px 0 #546e7a; }
+        .btn:active { transform: translateY(4px); box-shadow: none; }
+        
+        /* 解答ボタンのレイアウト調整 */
+        .choice-area { 
+            display: grid; 
+            grid-template-columns: 1fr 1fr; 
+            gap: 16px; 
+            margin-top: 20px; 
+        }
+        .btn-choice { 
+            font-size: 1.6rem; /* フォントサイズを大きく */
+            padding: 30px 10px; 
+            color: white; 
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .btn-zen { background: #ff7043; box-shadow: 0 6px 0 #e64a19; }
+        .btn-hyo { background: #42a5f5; box-shadow: 0 6px 0 #1976d2; }
+
+        .hidden { display: none; }
+        
+        /* 問題文のスタイル調整 */
+        #question-text { 
+            font-size: 1.8rem; /* フォントサイズを最大限に */
+            font-weight: bold;
+            line-height: 1.2; 
+            white-space: nowrap; /* 1行におさめる */
+            overflow: hidden;
+            text-overflow: ellipsis; /* 万が一溢れたら...表示 */
+            min-height: 80px; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px; 
+            background: #fffbe6; 
+            border-radius: 12px; 
+            border: 2px dashed #ffe58f; 
+            margin-bottom: 20px; 
+        }
+
+        #feedback { font-size: 2.5rem; font-weight: bold; margin-bottom: 10px; }
+        #reason-box { background: #e8f5e9; padding: 20px; border-radius: 12px; text-align: left; border-left: 8px solid var(--primary); margin-bottom: 20px; line-height: 1.5; font-size: 1.1rem; }
+        
+        /* 学習ページ用スタイル */
+        .study-content { text-align: left; line-height: 1.6; max-height: 60vh; overflow-y: auto; padding-right: 10px; }
+        .study-card { background: #f1f8ff; border-radius: 12px; padding: 15px; margin-bottom: 15px; border-left: 5px solid var(--secondary); }
+        .study-card h3 { margin-top: 0; color: var(--secondary); }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; background: white; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: center; font-size: 0.9rem; }
+        th { background: #f2f2f2; }
+
+        input, textarea, select { width: 100%; padding: 12px; margin: 8px 0; border: 2px solid #ddd; border-radius: 8px; box-sizing: border-box; }
+        #progress-bar { height: 12px; background: #eee; border-radius: 6px; margin-bottom: 20px; overflow: hidden; }
+        #progress-fill { height: 100%; background: var(--primary); width: 0%; transition: width 0.3s; }
+        #current-step { font-weight: bold; margin-bottom: 10px; color: #666; }
+
+        /* スマホ対応用調整 */
+        @media (max-width: 600px) {
+            #question-text { font-size: 1.2rem; }
+            .btn-choice { font-size: 1.2rem; padding: 20px 5px; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <!-- タイトル画面 -->
+    <div id="screen-title">
+        <h1>📊 標本調査マスターへの道</h1>
+        <p>「全数調査」と「標本調査」を完璧に見極めよう！</p>
+        <button class="btn btn-study" onclick="showScreen('study')">全数調査と標本調査とは？</button><br>
+        <button class="btn btn-start" onclick="startQuiz()">クイズスタート！（10問）</button><br>
+        <button class="btn btn-edit" onclick="askPassword()">編集</button>
+    </div>
+
+    <!-- 学習画面 -->
+    <div id="screen-study" class="hidden">
+        <h2>全数調査と標本調査のキホン</h2>
+        <div class="study-content">
+            <div class="study-card">
+                <h3>① 全数調査（ぜんすうちょうさ）</h3>
+                <p>対象となる集団の<strong>すべて</strong>を調べること。</p>
+                <ul>
+                    <li><strong>メリット：</strong> 完璧に正確なデータが得られる。</li>
+                    <li><strong>デメリット：</strong> 時間、お金、人手が非常にかかる。</li>
+                    <li><strong>例：</strong> 国勢調査、学校の定期テスト、健康診断、空港の手荷物検査。</li>
+                </ul>
+            </div>
+            <div class="study-card">
+                <h3>② 標本調査（ひょうほんちょうさ）</h3>
+                <p>集団から<strong>一部（標本）</strong>を取り出して調べ、全体を推測すること。</p>
+                <ul>
+                    <li><strong>メリット：</strong> 時間や費用を大幅に節約できる。</li>
+                    <li><strong>デメリット：</strong> あくまで推測なので「誤差」が出る。</li>
+                    <li><strong>例：</strong> 視聴率、世論調査、川の水質検査、電球の寿命（破壊検査）。</li>
+                </ul>
+            </div>
+            <table>
+                <tr><th>項目</th><th>全数調査</th><th>標本調査</th></tr>
+                <tr><td>正確さ</td><td>非常に高い</td><td>推定値（誤差あり）</td></tr>
+                <tr><td>手間・費用</td><td>大きい</td><td>小さい</td></tr>
+                <tr><td>向き不向き</td><td>人命や成績に関わるもの</td><td>商品が壊れるものや大規模なもの</td></tr>
+            </table>
+        </div>
+        <button class="btn btn-edit" onclick="showScreen('title')">タイトルに戻る</button>
+    </div>
+
+    <!-- パスワード画面 -->
+    <div id="screen-password" class="hidden">
+        <h2>パスワード入力</h2>
+        <input type="password" id="pw-input" placeholder="パスワードを入力">
+        <button class="btn btn-start" onclick="checkPassword()">認証</button>
+        <button class="btn btn-edit" onclick="showScreen('title')">戻る</button>
+    </div>
+
+    <!-- 編集画面 -->
+    <div id="screen-edit" class="hidden">
+        <h2>問題編集</h2>
+        <div id="edit-list" style="max-height: 50vh; overflow-y: auto; text-align: left; padding: 10px; border: 1px solid #ddd;"></div>
+        <button class="btn btn-start" onclick="saveEdits()">変更を保存して戻る</button>
+    </div>
+
+    <!-- クイズ画面 -->
+    <div id="screen-quiz" class="hidden">
+        <div id="progress-bar"><div id="progress-fill"></div></div>
+        <div id="current-step">第 1 / 10 問</div>
+        <div id="question-text"></div>
+        <div id="quiz-buttons" class="choice-area">
+            <button class="btn btn-choice btn-zen" onclick="answer('全数調査')">全数調査</button>
+            <button class="btn btn-choice btn-hyo" onclick="answer('標本調査')">標本調査</button>
+        </div>
+        <div id="feedback-area" class="hidden">
+            <div id="feedback"></div>
+            <div id="reason-box"></div>
+            <button class="btn btn-start" id="next-btn" onclick="nextQuestion()">次の問題へ ▶</button>
+        </div>
+    </div>
+
+    <!-- 最終結果画面 -->
+    <div id="screen-result" class="hidden">
+        <h2 id="result-title">お疲れ様でした！</h2>
+        <div id="final-score" style="font-size: 2.5rem; margin: 20px 0; color: var(--secondary);"></div>
+        <p id="result-comment" style="font-size: 1.2rem;"></p>
+        <button class="btn btn-start" onclick="showScreen('title')">タイトルに戻る</button>
+    </div>
+</div>
+
+<script>
+    const INITIAL_DATA = [
+        { q: "日本に住むすべての人を対象とする「国勢調査」", a: "全数調査", r: "国の人口や生活の実態を完璧に把握する必要があるためです。" },
+        { q: "テレビ番組の「視聴率」調査", a: "標本調査", r: "全世帯を調べるのは膨大な費用と時間がかかりすぎるため、一部の世帯から推測します。" },
+        { q: "乾電池がどれくらい持つか調べる「寿命検査」", a: "標本調査", r: "全数調査をすると、売るための電池がすべて使い切られてなくなってしまうからです。" },
+        { q: "学校で毎年行われる「健康診断」", a: "全数調査", r: "生徒一人ひとりの健康を守るため、全員の状態を確認する必要があります。" },
+        { q: "新製品のお菓子についての「街頭アンケート」", a: "標本調査", r: "全国すべての人に聞くことは不可能なので、一部の人から傾向を探ります。" },
+        { q: "学期末の「通知表」のための成績付け", a: "全数調査", r: "特定の生徒だけ評価するわけにはいかず、全員を正しく評価する必要があります。" },
+        { q: "血液検査での「白血球の数」の測定", a: "標本調査", r: "体の中の血液をすべて抜くわけにはいかないため、一部を採血して調べます。" },
+        { q: "川の水の汚れを調べる「水質検査」", a: "標本調査", r: "川の水をすべて汲み上げて調べるのは物理的に不可能です。" },
+        { q: "政党の「支持率」を調べる電話の世論調査", a: "標本調査", r: "日本国民全員に電話をかけるのは現実的ではないため、数千人から推測します。" },
+        { q: "コップの「耐熱テスト（壊れるまで加熱）」", a: "標本調査", r: "壊れるまで調べる場合、全数やると売る商品がゼロになってしまいます。" },
+        { q: "空港での「保安検査（手荷物チェック）」", a: "全数調査", r: "1人でも危険物を持っていると事件につながるため、全員チェックします。" },
+        { q: "選挙の開票速報で使われる「出口調査」", a: "標本調査", r: "全票が数え終わる前に結果を予想するため、投票所の一部の人に聞きます。" },
+        { q: "レストランで出す「スープの味見」", a: "標本調査", r: "全部飲んだらお客さんに出せなくなるため、一口だけ確認します。" },
+        { q: "自動車の「衝突安全性能テスト」", a: "標本調査", r: "全車両を壁にぶつけて壊すわけにはいかないためです。" },
+        { q: "図書室の本が全部あるか調べる「蔵書点検」", a: "全数調査", r: "紛失している本がないか、すべての本を1冊ずつ確認する必要があります。" },
+        { q: "ポテトチップスの「袋ごとの内容量」の抜き取り検査", a: "標本調査", r: "すべての袋を開封して重さを測ると、商品として売れなくなるためです。" },
+        { q: "工場での「異物混入X線検査」（食品など）", a: "全数調査", r: "安全に関わるため、出荷されるすべての商品を機械でスキャンします。" },
+        { q: "大規模災害時の「住民の安否確認」", a: "全数調査", r: "誰か一人の命も見逃せないため、全員の無事を確認します。" },
+        { q: "タイヤの「摩耗テスト（寿命まで走らせる）」", a: "標本調査", r: "すべて使い古したら売ることができなくなるためです。" },
+        { q: "合唱コンクールの「当日の出欠確認」", a: "全数調査", r: "全員揃っているか確認しないと、本番が始められないからです。" },
+        { q: "マッチの「点火テスト」", a: "標本調査", r: "一度火をつけたら二度と使えないため、抜き取って調べます。" },
+        { q: "湖の「魚の生息数」の推定", a: "標本調査", r: "湖の水をすべて抜いて一匹ずつ数えるのは不可能だからです。" },
+        { q: "国会議員選挙の「実際の開票作業」", a: "全数調査", r: "民主主義において、1票の重さを守るためにすべての票を数えます。" },
+        { q: "新薬の効果を確認する「臨床試験（治験）」", a: "標本調査", r: "まずは一部の患者に協力してもらい、安全性と効果を確認するためです。" },
+        { q: "宇宙ロケットの「全部品の外観検査」", a: "全数調査", r: "1つのネジのゆるみも大事故につながるため、すべてチェックします。" },
+        { q: "学校の「持ち物検査」", a: "全数調査", r: "クラス全員がルールを守っているか確認するためです。" },
+        { q: "電球工場の「点灯検査（出荷前のチェック）」", a: "全数調査", r: "（寿命ではなく）初期不良がないかを確認するため、全品点灯させる工場が多いです。" },
+        { q: "全国の「地価公示（土地の値段）」調査", a: "標本調査", r: "日本中のすべての土地を査定するのは無理なので、標準的な地点を選びます。" },
+        { q: "大気中の「PM2.5」の濃度観測", a: "標本調査", r: "すべての空気を取り込むことはできないので、観測地点の空気を調べます。" },
+        { q: "ミカン箱の中の「腐ったミカン」の混入チェック（目視）", a: "全数調査", r: "商品価値を守るため、箱詰めする際にすべてを目で見て確認します。" },
+        { q: "テレビ局への「番組の感想メール」の分析", a: "標本調査", r: "視聴者全員ではなく、一部の声から全体の傾向を分析します。(量にもよる)" },
+        { q: "学校の「水道の蛇口」の点検", a: "全数調査", r: "1箇所でも漏れていると困るため、すべての蛇口を確認します。" },
+        { q: "パン屋さんの「焼き上がりの色」チェック", a: "全数調査", r: "売り物になるかどうか、焼けたパンすべてを確認します。" },
+        { q: "野球のバットの「折れにくさ」テスト", a: "標本調査", r: "折れるまで力を加えるテストを全数やると、使えるバットがなくなります。" },
+        { q: "高校入試の「採点作業」", a: "全数調査", r: "受験生全員の得点を正確に出さないと、合否を判定できないからです。" },
+        { q: "消しゴムの「消し心地」アンケート", a: "標本調査", r: "一部の利用者の意見から、商品の使いやすさを判断します。" },
+        { q: "工場の「騒音調査」", a: "標本調査", r: "24時間すべての音ではなく、特定の時間や場所を測って評価します。" },
+        { q: "学校の「避難訓練」の集合確認", a: "全数調査", r: "一人でも逃げ遅れていないか、全員を把握しなければならないからです。" },
+        { q: "農薬の「残留検査」（野菜）", a: "標本調査", r: "検査に使用した野菜は食べられなくなるため、抜き取って調べます。" },
+        { q: "花火の「打ち上げテスト」", a: "標本調査", r: "全部打ち上げてしまったら、お祭りで使う花火がなくなるからです。" },
+        { q: "中学校の「卒業アルバムの誤字」チェック", a: "全数調査", r: "一生残るものなので、すべてのページと名前を念入りにチェックします。" },
+        { q: "炭酸飲料の「ガスの強さ」測定", a: "標本調査", r: "測定するために開封すると、ガスが抜けて商品にならなくなるためです。" },
+        { q: "スーパーの「賞味期限」チェック", a: "全数調査", r: "期限切れが1つでもあると法律違反や中毒の原因になるので、全商品をチェックします。" },
+        { q: "砂浜の「ゴミの量」の推測", a: "標本調査", r: "砂浜全体のゴミを1つ残らず拾い集めて数えるのは現実的ではないためです。" },
+        { q: "修学旅行の「持ち物点検」", a: "全数調査", r: "全員がルールを守り、忘れ物がないかを確認するためです。" }
+    ];
+
+    let quizData = JSON.parse(localStorage.getItem('v2_quizData')) || INITIAL_DATA;
+    let currentQuiz = [];
+    let qIndex = 0;
+    let score = 0;
+
+    function showScreen(id) {
+        document.querySelectorAll('#app > div').forEach(div => div.classList.add('hidden'));
+        document.getElementById('screen-' + id).classList.remove('hidden');
+    }
+
+    function askPassword() {
+        showScreen('password');
+        document.getElementById('pw-input').value = "";
+    }
+
+    function checkPassword() {
+        if (document.getElementById('pw-input').value === "4156") {
+            renderEdit();
+            showScreen('edit');
+        } else {
+            alert("パスワードが違います！");
+        }
+    }
+
+    function renderEdit() {
+        const list = document.getElementById('edit-list');
+        list.innerHTML = "";
+        quizData.forEach((item, i) => {
+            list.innerHTML += `
+                <div style="border-bottom: 2px solid #eee; padding: 10px; margin-bottom: 10px;">
+                    <strong>問${i+1}</strong><br>
+                    内容: <input type="text" id="q-${i}" value="${item.q}">
+                    正答: <select id="a-${i}"><option ${item.a==='全数調査'?'selected':''}>全数調査</option><option ${item.a==='標本調査'?'selected':''}>標本調査</option></select>
+                    理由: <textarea id="r-${i}">${item.r}</textarea>
+                </div>`;
+        });
+    }
+
+    function saveEdits() {
+        quizData = quizData.map((_, i) => ({
+            q: document.getElementById(`q-${i}`).value,
+            a: document.getElementById(`a-${i}`).value,
+            r: document.getElementById(`r-${i}`).value
+        }));
+        localStorage.setItem('v2_quizData', JSON.stringify(quizData));
+        showScreen('title');
+    }
+
+    function startQuiz() {
+        currentQuiz = [...quizData].sort(() => 0.5 - Math.random()).slice(0, 10);
+        qIndex = 0;
+        score = 0;
+        showScreen('quiz');
+        showQuestion();
+    }
+
+    function showQuestion() {
+        const q = currentQuiz[qIndex];
+        const progress = ((qIndex) / 10) * 100;
+        document.getElementById('progress-fill').style.width = `${progress}%`;
+        document.getElementById('current-step').innerText = `第 ${qIndex + 1} / 10 問`;
+        document.getElementById('question-text').innerText = q.q;
+        document.getElementById('quiz-buttons').classList.remove('hidden');
+        document.getElementById('feedback-area').classList.add('hidden');
+    }
+
+    function answer(choice) {
+        const q = currentQuiz[qIndex];
+        const isCorrect = (choice === q.a);
+        const fb = document.getElementById('feedback');
+        const rb = document.getElementById('reason-box');
+        
+        document.getElementById('quiz-buttons').classList.add('hidden');
+        document.getElementById('feedback-area').classList.remove('hidden');
+
+        if (isCorrect) {
+            score++;
+            fb.innerText = "✨ 正解！！ ✨";
+            fb.style.color = "#4CAF50";
+            confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+        } else {
+            fb.innerText = "😭 残念...！";
+            fb.style.color = "#f44336";
+            // 揺れるアニメーション
+            document.getElementById('app').animate([
+                { transform: 'translateX(-10px)' },
+                { transform: 'translateX(10px)' },
+                { transform: 'translateX(-10px)' },
+                { transform: 'translateX(0)' }
+            ], { duration: 200, iterations: 2 });
+        }
+        rb.innerHTML = `<strong>【正解：${q.a}】</strong><br>${q.r}`;
+        
+        if(qIndex === 9) document.getElementById('next-btn').innerText = "結果発表へ！ ▶";
+        else document.getElementById('next-btn').innerText = "次の問題へ ▶";
+    }
+
+    function nextQuestion() {
+        qIndex++;
+        if (qIndex < 10) {
+            showQuestion();
+        } else {
+            showResult();
+        }
+    }
+
+    function showResult() {
+        showScreen('result');
+        document.getElementById('final-score').innerText = `10問中 ${score}問 正解！`;
+        const commentArea = document.getElementById('result-comment');
+        if (score === 10) {
+            commentArea.innerText = "素晴らしい！あなたは標本調査の完全マスターです！👑";
+            fireworks();
+        } else if (score >= 8) {
+            commentArea.innerText = "すごい！かなり正確に判断できていますね！👍";
+        } else if (score >= 5) {
+            commentArea.innerText = "あともう一息！解説を読んで復習してみよう！🔥";
+        } else {
+            commentArea.innerText = "まずは「全数調査と標本調査とは」のページを読んでみよう！📖";
+        }
+    }
+
+    function fireworks() {
+        var duration = 5 * 1000;
+        var end = Date.now() + duration;
+        (function frame() {
+            confetti({ particleCount: 5, angle: 60, spread: 55, origin: { x: 0 } });
+            confetti({ particleCount: 5, angle: 120, spread: 55, origin: { x: 1 } });
+            if (Date.now() < end) requestAnimationFrame(frame);
+        }());
+    }
+</script>
+
+</body>
+</html>
+
